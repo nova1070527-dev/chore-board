@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="家事任務" />
+  <meta name="theme-color" content="#8D6E63" />
+  <title>家事任務</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            warmBrown: '#8D6E63',
+            warmBrownDark: '#72564C',
+            softBlush: '#EEDBD6',
+            cream: '#FAF6F2',
+            dustyRose: '#B0626F',
+            dustyRoseDark: '#944D59',
+            dustyRoseLight: '#F0D5D9',
+            ink: '#3E322C',
+            muted: '#7B6B63',
+            goldSoft: '#F6E8CC',
+            goldInk: '#9C6F19',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #EEDBD6;
+      color: #3E322C;
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+      animation: fadeInUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-softBlush">
+
+  <!-- 手機優先置中容器 -->
+  <div id="app" class="w-full max-w-md min-h-screen bg-softBlush pb-24 relative shadow-xl">
+
+    <!-- 頂部暖棕色標頭 -->
+    <header class="bg-warmBrown text-white rounded-b-[2rem] px-5 pt-5 pb-6 shadow-md">
+      <!-- 狀態列與操作按鈕 -->
+      <div class="flex items-center justify-between gap-2 mb-4 text-xs">
+        <div class="flex items-center gap-1.5 text-white/90">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-300"></span>
+          <span id="sync-status">已同步 (本機)</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- 固定兩位成員快速切換：短腿貓 / 胖子 -->
+          <button id="role-toggle-btn" onclick="toggleCurrentRole()" class="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 transition px-3 py-1.5 rounded-full font-bold active:scale-95 border border-white/20">
+            <span id="current-role-avatar" class="text-sm">🐱</span>
+            <span id="current-role-name">短腿貓</span>
+            <span class="bg-goldSoft text-goldInk px-2 py-0.5 rounded-full text-[11px] font-black">
+              <span id="current-role-points">0</span>點
+            </span>
+          </button>
+
+          <!-- 設定／重置按鈕 -->
+          <button onclick="openSettingsModal()" aria-label="設定" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 transition flex items-center justify-center active:scale-95 border border-white/20">
+            <span class="text-sm">⚙️</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 主標題（已移除副標題） -->
+      <h1 class="text-3xl font-black tracking-wide mb-4">家事任務</h1>
+
+      <!-- 頂部三個統計膠囊 -->
+      <div class="flex flex-wrap gap-2 mb-5">
+        <div class="bg-white/20 backdrop-blur-sm px-3.5 py-1.5 rounded-full text-sm flex items-center gap-1.5">
+          <span id="stat-due" class="font-bold text-base">0</span>
+          <span class="text-white/90 text-xs">今天到期</span>
+        </div>
+        <div class="bg-white/20 backdrop-blur-sm px-3.5 py-1.5 rounded-full text-sm flex items-center gap-1.5">
+          <span id="stat-unclaimed" class="font-bold text-base">0</span>
+          <span class="text-white/90 text-xs">待認領</span>
+        </div>
+        <div class="bg-white/20 backdrop-blur-sm px-3.5 py-1.5 rounded-full text-sm flex items-center gap-1.5">
+          <span id="stat-done-today" class="font-bold text-base">0</span>
+          <span class="text-white/90 text-xs">今天完成</span>
+        </div>
+      </div>
+
+      <!-- 三個分頁：看板、依區域、獎勵 -->
+      <nav class="grid grid-cols-3 gap-2">
+        <button onclick="switchTab('board')" data-tab="board" class="tab-btn py-2.5 rounded-full text-sm font-bold transition shadow-sm">
+          看板
+        </button>
+        <button onclick="switchTab('area')" data-tab="area" class="tab-btn py-2.5 rounded-full text-sm font-bold transition shadow-sm">
+          依區域
+        </button>
+        <button onclick="switchTab('reward')" data-tab="reward" class="tab-btn py-2.5 rounded-full text-sm font-bold transition shadow-sm">
+          獎勵
+        </button>
+      </nav>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="px-4 pt-5 space-y-6">
+
+      <!-- ================= 1. 看板分頁 ================= -->
+      <section id="tab-board" class="space-y-6 animate-fade-in-up">
+        <!-- 待認領 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-bold text-ink">待認領</h2>
+              <span id="board-due-badge" class="bg-dustyRoseLight text-dustyRoseDark text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <button onclick="openAddTaskModal()" class="text-xs font-bold text-white bg-dustyRose hover:bg-dustyRoseDark px-3.5 py-1.5 rounded-full shadow-sm active:scale-95 transition">
+              + 新增任務
+            </button>
+          </div>
+          <p id="board-summary-text" class="text-xs text-muted mb-3 leading-relaxed">
+            目前還沒有任何任務，點擊右上角「+ 新增任務」開始建立吧。
+          </p>
+
+          <!-- 2 欄待認領卡片網格 -->
+          <div id="unclaimed-grid" class="grid grid-cols-2 gap-3">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+
+        <!-- 進行中 -->
+        <div>
+          <div class="flex items-center gap-2 mb-3">
+            <h2 class="text-lg font-bold text-ink">進行中</h2>
+            <span id="board-progress-badge" class="bg-dustyRoseLight text-dustyRoseDark text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="inprogress-list" class="space-y-3">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+
+        <!-- 已完成 -->
+        <div id="done-today-section">
+          <div class="flex items-center gap-2 mb-3">
+            <h2 class="text-base font-bold text-muted">已完成</h2>
+            <span id="board-done-badge" class="bg-white/70 text-muted text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="done-today-list" class="space-y-2">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 2. 依區域分頁（由短腿貓管理） ================= -->
+      <section id="tab-area" class="hidden space-y-6 animate-fade-in-up">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-lg font-bold text-ink">家事區域</h2>
+            <div class="flex items-center gap-2">
+              <button id="clear-area-filter" onclick="selectArea(null)" class="hidden text-xs font-bold text-warmBrown bg-cream px-3 py-1.5 rounded-full shadow-sm">
+                取消篩選
+              </button>
+              <!-- 僅短腿貓可見：新增區域按鈕 -->
+              <button id="add-area-btn" onclick="openAreaModal()" class="text-xs font-bold text-white bg-dustyRose hover:bg-dustyRoseDark px-3.5 py-1.5 rounded-full shadow-sm active:scale-95 transition">
+                + 新增區域
+              </button>
+            </div>
+          </div>
+
+          <!-- 胖子視角提示文字 -->
+          <p id="area-permission-hint" class="hidden text-xs text-muted bg-cream/70 rounded-xl px-3 py-2 mb-3 border border-warmBrown/10">
+            只有「短腿貓」可以設定區域，目前為瀏覽模式。
+          </p>
+
+          <!-- 自訂區域卡片網格 -->
+          <div id="area-grid" class="grid grid-cols-3 gap-2.5 mt-3">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+
+        <!-- 點選區域後顯示該區域的所有任務 -->
+        <div id="area-tasks-container" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <h3 id="area-tasks-title" class="text-base font-bold text-ink">區域任務</h3>
+              <span id="area-tasks-count" class="bg-dustyRoseLight text-dustyRoseDark text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <button onclick="openAddTaskModal(selectedAreaFilter)" class="text-xs font-bold text-dustyRose bg-cream px-3 py-1.5 rounded-full shadow-sm border border-dustyRose/20">
+              + 新增至此區
+            </button>
+          </div>
+          <div id="area-tasks-list" class="space-y-2.5">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 3. 獎勵分頁 ================= -->
+      <section id="tab-reward" class="hidden space-y-5 animate-fade-in-up">
+        <!-- 雙人目前可用點數錢包 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div id="wallet-cat" onclick="setRole('cat')" class="cursor-pointer bg-cream rounded-3xl p-4 shadow-sm border-2 transition">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="w-9 h-9 rounded-full bg-dustyRoseLight flex items-center justify-center text-lg">🐱</div>
+              <div>
+                <div class="text-xs font-bold text-ink">短腿貓</div>
+                <div class="text-[10px] text-muted">管理員</div>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-1 mt-1">
+              <span id="reward-cat-points" class="text-3xl font-black text-dustyRose">0</span>
+              <span class="text-xs font-bold text-muted">點可用</span>
+            </div>
+          </div>
+
+          <div id="wallet-chubby" onclick="setRole('chubby')" class="cursor-pointer bg-cream rounded-3xl p-4 shadow-sm border-2 transition">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="w-9 h-9 rounded-full bg-[#E6DDD6] flex items-center justify-center text-lg">🐻</div>
+              <div>
+                <div class="text-xs font-bold text-ink">胖子</div>
+                <div class="text-[10px] text-muted">執行者</div>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-1 mt-1">
+              <span id="reward-chubby-points" class="text-3xl font-black text-warmBrown">0</span>
+              <span class="text-xs font-bold text-muted">點可用</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 集點獎勵清單標題與權限控管 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h2 class="text-lg font-bold text-ink">集點獎勵清單</h2>
+            <!-- 僅短腿貓可見：新增獎勵按鈕 -->
+            <button id="add-reward-btn" onclick="openRewardModal()" class="text-xs font-bold text-white bg-dustyRose hover:bg-dustyRoseDark px-3.5 py-1.5 rounded-full shadow-sm active:scale-95 transition">
+              + 新增獎勵
+            </button>
+          </div>
+          <!-- 胖子視角提示文字 -->
+          <p id="reward-permission-hint" class="hidden text-xs text-muted bg-cream/70 rounded-xl px-3 py-2 mb-3 border border-warmBrown/10">
+            只有「短腿貓」可以設定獎勵內容，目前為瀏覽與兌換模式。
+          </p>
+
+          <div id="rewards-list" class="space-y-3 mt-3">
+            <!-- JS 動態渲染獎勵卡片 -->
+          </div>
+        </div>
+
+        <!-- 兌換紀錄 -->
+        <div class="bg-cream rounded-3xl p-4 shadow-sm border border-warmBrown/10">
+          <h3 class="text-base font-bold text-ink mb-3 flex items-center gap-1.5">
+            <span>🎁</span> 兌換紀錄
+          </h3>
+          <div id="redemption-history" class="space-y-2">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= 彈窗：新增任務（含自訂點數與備註） ================= -->
+  <div id="add-task-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[2px] hidden items-center justify-center p-4 z-50">
+    <div class="bg-cream w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in-up max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-ink">新增家事任務</h3>
+        <button onclick="closeAddTaskModal()" class="w-8 h-8 rounded-full bg-softBlush text-ink font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">任務標題</label>
+          <input id="new-task-title" type="text" placeholder="例如：洗碗、倒垃圾" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:border-dustyRose" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-muted mb-1">所屬區域</label>
+            <select id="new-task-area" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-3 py-2.5 text-sm focus:outline-none focus:border-dustyRose">
+              <!-- JS 動態填入 -->
+            </select>
+            <p id="no-area-tip" class="hidden text-[10px] text-dustyRose mt-1">
+              尚無自訂區域，可先去「依區域」新增或暫選未分類。
+            </p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-muted mb-1">頻率</label>
+            <select id="new-task-freq" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-3 py-2.5 text-sm focus:outline-none focus:border-dustyRose">
+              <option value="每天">每天</option>
+              <option value="每2天">每2天</option>
+              <option value="每週">每週</option>
+              <option value="一次性">一次性</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">任務點數</label>
+          <div class="relative">
+            <input id="new-task-points" type="number" min="1" value="10" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm font-bold text-goldInk focus:outline-none focus:border-dustyRose pr-10" />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-muted">點</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">備註 / 子項目（選填）</label>
+          <textarea id="new-task-note" rows="2" placeholder="例如：順便擦拭流理台、換垃圾袋" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:border-dustyRose resize-none"></textarea>
+        </div>
+        <button onclick="saveNewTask()" class="w-full bg-dustyRose hover:bg-dustyRoseDark text-white font-bold py-3 rounded-full shadow-md mt-2 transition active:scale-[0.98]">
+          新增到看板
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 彈窗：新增／編輯區域（僅短腿貓可用） ================= -->
+  <div id="area-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[2px] hidden items-center justify-center p-4 z-50">
+    <div class="bg-cream w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="area-modal-title" class="text-lg font-bold text-ink">新增家事區域</h3>
+        <button onclick="closeAreaModal()" class="w-8 h-8 rounded-full bg-softBlush text-ink font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3.5">
+        <input id="edit-area-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">區域名稱</label>
+          <input id="area-name-input" type="text" placeholder="例如：廚房、陽台、貓砂區" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:border-dustyRose" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">選擇或輸入 Emoji 圖示</label>
+          <input id="area-icon-input" type="text" value="🍳" maxlength="4" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2 text-lg text-center focus:outline-none focus:border-dustyRose mb-2.5" />
+          <div id="emoji-picker" class="grid grid-cols-6 gap-2 bg-white/70 p-2.5 rounded-2xl border border-warmBrown/10">
+            <!-- JS 填入常用 Emoji -->
+          </div>
+        </div>
+        <button onclick="saveArea()" class="w-full bg-dustyRose hover:bg-dustyRoseDark text-white font-bold py-3 rounded-full shadow-md mt-2 transition active:scale-[0.98]">
+          儲存區域
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 彈窗：新增／編輯獎勵（僅短腿貓可用） ================= -->
+  <div id="reward-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[2px] hidden items-center justify-center p-4 z-50">
+    <div class="bg-cream w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="reward-modal-title" class="text-lg font-bold text-ink">新增集點獎勵</h3>
+        <button onclick="closeRewardModal()" class="w-8 h-8 rounded-full bg-softBlush text-ink font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3.5">
+        <input id="edit-reward-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">獎勵名稱</label>
+          <input id="reward-title-input" type="text" placeholder="例如：決定晚餐吃什麼、按摩 15 分鐘" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:border-dustyRose" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">所需點數</label>
+          <div class="relative">
+            <input id="reward-cost-input" type="number" min="1" value="30" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm font-bold text-dustyRose focus:outline-none focus:border-dustyRose pr-10" />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-muted">點</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1">獎勵說明（選填）</label>
+          <input id="reward-desc-input" type="text" placeholder="例如：憑券兌換，不得拒絕！" class="w-full bg-white border border-warmBrown/20 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:border-dustyRose" />
+        </div>
+        <button onclick="saveReward()" class="w-full bg-dustyRose hover:bg-dustyRoseDark text-white font-bold py-3 rounded-full shadow-md mt-2 transition active:scale-[0.98]">
+          儲存獎勵
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 彈窗：設定與清空資料 ================= -->
+  <div id="settings-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[2px] hidden items-center justify-center p-4 z-50">
+    <div class="bg-cream w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-ink">設定</h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-softBlush text-ink font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-4">
+        <div class="bg-white/80 rounded-2xl p-3.5 text-xs text-muted leading-relaxed border border-warmBrown/10">
+          所有資料皆自動儲存在此裝置的瀏覽器中（localStorage）。如需重新開始，可點擊下方按鈕將所有點數、任務、區域、獎勵與紀錄歸零。
+        </div>
+
+        <button id="reset-confirm-btn" onclick="handleResetClick()" class="w-full bg-[#D9534F]/10 hover:bg-[#D9534F]/20 text-[#B03A37] font-bold py-3 rounded-full transition border border-[#D9534F]/30 text-sm">
+          清空所有資料（歸零）
+        </button>
+        <p id="reset-warning-text" class="hidden text-center text-[11px] font-bold text-[#B03A37]">
+          再次點擊確認清空所有資料（此動作無法復原）
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕提示訊息框 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 whitespace-nowrap">
+    訊息提示
+  </div>
+
+  <script>
+    // ================== 常數與空白初始資料 ==================
+    const STORAGE_KEY = 'chore_board_v4_custom_area';
+
+    const ROLES = {
+      cat: { id: 'cat', name: '短腿貓', avatar: '🐱' },
+      chubby: { id: 'chubby', name: '胖子', avatar: '🐻' },
+    };
+
+    const PRESET_EMOJIS = ['🍳', '🛁', '🛏️', '🛋️', '🚪', '🧺', '🛒', '🪴', '🐱', '📦', '✨', '🧹'];
+
+    function getEmptyState() {
+      return {
+        currentRole: 'cat', // 'cat' (短腿貓) | 'chubby' (胖子)
+        points: {
+          cat: 0,
+          chubby: 0,
+        },
+        areas: [], // 由「短腿貓」自行新增 { id, name, icon }
+        tasks: [],
+        rewards: [],
+        redemptions: [],
+        completions: [],
+      };
+    }
+
+    let state = loadState();
+    let activeTab = 'board';
+    let selectedAreaFilter = null; // 儲存 area.name 或 null
+    let resetArmed = false;
+
+    // ================== 本機儲存 ==================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...getEmptyState(), ...parsed };
+        }
+      } catch (e) {
+        console.warn('讀取 localStorage 失敗', e);
+      }
+      return getEmptyState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const syncEl = document.getElementById('sync-status');
+        if (syncEl) syncEl.textContent = '已同步 (本機)';
+      } catch (e) {
+        console.warn('儲存 localStorage 失敗', e);
+      }
+    }
+
+    // ================== 工具函式 ==================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function getAreaIcon(areaName) {
+      if (!areaName || areaName === '未分類') return '📌';
+      const found = state.areas.find(a => a.name === areaName);
+      return found ? found.icon : '📌';
+    }
+
+    function formatTimeNow() {
+      const d = new Date();
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ================== 切換分頁與角色 ==================
+    function switchTab(tabName) {
+      activeTab = tabName;
+      ['board', 'area', 'reward'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'tab-btn py-2.5 rounded-full text-sm font-bold transition shadow-sm bg-cream text-ink';
+        } else {
+          btn.className = 'tab-btn py-2.5 rounded-full text-sm font-bold transition bg-white/20 text-white hover:bg-white/30';
+        }
+      });
+
+      renderAll();
+    }
+
+    function toggleCurrentRole() {
+      state.currentRole = state.currentRole === 'cat' ? 'chubby' : 'cat';
+      saveState();
+      showToast(`已切換為：${ROLES[state.currentRole].avatar} ${ROLES[state.currentRole].name}`);
+      renderAll();
+    }
+
+    function setRole(roleId) {
+      if (state.currentRole === roleId) return;
+      state.currentRole = roleId;
+      saveState();
+      showToast(`已切換為：${ROLES[roleId].avatar} ${ROLES[roleId].name}`);
+      renderAll();
+    }
+
+    // ================== 任務操作邏輯 ==================
+    function claimTask(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.status = 'claimed';
+      task.claimedBy = state.currentRole;
+      saveState();
+      showToast(`${ROLES[state.currentRole].name}已認領「${task.title}」`);
+      renderAll();
+    }
+
+    function unclaimTask(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.status = 'unclaimed';
+      task.claimedBy = null;
+      saveState();
+      showToast(`已取消認領「${task.title}」`);
+      renderAll();
+    }
+
+    function completeTask(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const who = task.claimedBy || state.currentRole;
+      task.status = 'done';
+      task.claimedBy = who;
+      const pts = Number(task.points) || 0;
+      state.points[who] = (state.points[who] || 0) + pts;
+      state.completions.unshift({
+        id: 'comp-' + Date.now(),
+        taskId: task.id,
+        title: task.title,
+        points: pts,
+        by: who,
+        time: formatTimeNow(),
+      });
+      saveState();
+      showToast(`完成！「${ROLES[who].name}」獲得 +${pts} 點 ✨`);
+      renderAll();
+    }
+
+    function reopenTask(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const who = task.claimedBy || state.currentRole;
+      const pts = Number(task.points) || 0;
+      task.status = 'unclaimed';
+      task.claimedBy = null;
+      state.points[who] = Math.max(0, (state.points[who] || 0) - pts);
+      const compIdx = state.completions.findIndex(c => c.taskId === task.id);
+      if (compIdx > -1) state.completions.splice(compIdx, 1);
+      saveState();
+      showToast(`已復原「${task.title}」（收回 ${pts} 點）`);
+      renderAll();
+    }
+
+    function deleteTask(taskId) {
+      const idx = state.tasks.findIndex(t => t.id === taskId);
+      if (idx > -1) {
+        const title = state.tasks[idx].title;
+        state.tasks.splice(idx, 1);
+        saveState();
+        showToast(`已刪除任務「${title}」`);
+        renderAll();
+      }
+    }
+
+    // ================== 渲染函式 ==================
+    function renderHeader() {
+      const unclaimed = state.tasks.filter(t => t.status === 'unclaimed').length;
+      const claimed = state.tasks.filter(t => t.status === 'claimed').length;
+      const done = state.tasks.filter(t => t.status === 'done').length;
+
+      document.getElementById('stat-due').textContent = unclaimed + claimed;
+      document.getElementById('stat-unclaimed').textContent = unclaimed;
+      document.getElementById('stat-done-today').textContent = done;
+
+      const role = ROLES[state.currentRole];
+      document.getElementById('current-role-avatar').textContent = role.avatar;
+      document.getElementById('current-role-name').textContent = role.name;
+      document.getElementById('current-role-points').textContent = state.points[state.currentRole] || 0;
+    }
+
+    function renderBoard() {
+      const unclaimed = state.tasks.filter(t => t.status === 'unclaimed');
+      const claimed = state.tasks.filter(t => t.status === 'claimed');
+      const done = state.tasks.filter(t => t.status === 'done');
+
+      const catClaimed = claimed.filter(t => t.claimedBy === 'cat').length;
+      const chubbyClaimed = claimed.filter(t => t.claimedBy === 'chubby').length;
+
+      document.getElementById('board-due-badge').textContent = unclaimed.length;
+      document.getElementById('board-progress-badge').textContent = claimed.length;
+      document.getElementById('board-done-badge').textContent = done.length;
+
+      if (state.tasks.length === 0) {
+        document.getElementById('board-summary-text').textContent = '目前還沒有任何任務，點擊右上角「+ 新增任務」開始建立吧。';
+      } else {
+        document.getElementById('board-summary-text').textContent =
+          `今天 ${unclaimed.length + claimed.length} 項：短腿貓認領 ${catClaimed}、胖子認領 ${chubbyClaimed}、還沒人認領 ${unclaimed.length}、已完成 ${done.length}`;
+      }
+
+      // 待認領卡片 (2欄)
+      const unclaimedGrid = document.getElementById('unclaimed-grid');
+      if (unclaimed.length === 0) {
+        unclaimedGrid.innerHTML = `
+          <div class="col-span-2 bg-cream/70 rounded-3xl p-6 text-center text-sm text-muted border border-dashed border-warmBrown/25">
+            ${state.tasks.length === 0
+              ? '目前沒有待認領的任務 ✨<br /><span class="text-xs">點一下右上角「+ 新增任務」建立第一項吧！</span>'
+              : '待認領的家事都分配完畢囉 🎉'}
+          </div>`;
+      } else {
+        unclaimedGrid.innerHTML = unclaimed.map(task => `
+          <div class="bg-cream rounded-3xl p-3.5 shadow-sm border border-warmBrown/10 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-1 mb-2">
+                <span class="bg-goldSoft text-goldInk text-[11px] font-black px-2 py-0.5 rounded-full">
+                  +${task.points} 點
+                </span>
+                <button onclick="deleteTask('${task.id}')" class="text-[11px] text-muted/60 hover:text-dustyRose px-1" title="刪除任務">✕</button>
+              </div>
+              <h3 class="text-base font-bold text-ink leading-snug mb-1.5">${escapeHtml(task.title)}</h3>
+              ${task.note ? `<p class="text-[11px] text-muted mb-2 leading-snug">${escapeHtml(task.note)}</p>` : ''}
+              <div class="flex flex-wrap gap-1.5">
+                <span class="inline-flex items-center gap-1 bg-softBlush text-ink text-[11px] font-medium px-2 py-0.5 rounded-full">
+                  <span>${getAreaIcon(task.area)}</span>${escapeHtml(task.area || '未分類')}
+                </span>
+                <span class="bg-[#EDE7E2] text-muted text-[11px] font-medium px-2 py-0.5 rounded-full">
+                  ${escapeHtml(task.freq)}
+                </span>
+              </div>
+            </div>
+            <button onclick="claimTask('${task.id}')" class="w-full bg-dustyRose hover:bg-dustyRoseDark text-white text-xs font-bold py-2.5 rounded-full shadow-sm transition active:scale-95">
+              我來認領
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // 進行中卡片
+      const inprogressList = document.getElementById('inprogress-list');
+      if (claimed.length === 0) {
+        inprogressList.innerHTML = `
+          <div class="bg-cream/60 rounded-3xl p-5 text-center text-xs text-muted">
+            目前沒有進行中的家事。
+          </div>`;
+      } else {
+        inprogressList.innerHTML = claimed.map(task => {
+          const owner = ROLES[task.claimedBy] || ROLES.cat;
+          const isMine = task.claimedBy === state.currentRole;
+          return `
+            <div class="bg-cream rounded-3xl p-4 shadow-sm border-2 ${isMine ? 'border-dustyRose' : 'border-warmBrown/20'}">
+              <div class="flex items-start justify-between gap-2 mb-1.5">
+                <h3 class="text-base font-bold text-ink">${escapeHtml(task.title)}</h3>
+                <span class="bg-goldSoft text-goldInk text-xs font-black px-2.5 py-0.5 rounded-full shrink-0">+${task.points} 點</span>
+              </div>
+              ${task.note ? `<p class="text-xs text-muted mb-2">${escapeHtml(task.note)}</p>` : ''}
+              <div class="flex flex-wrap gap-1.5 mb-2.5">
+                <span class="inline-flex items-center gap-1 bg-softBlush text-ink text-[11px] font-medium px-2 py-0.5 rounded-full">
+                  <span>${getAreaIcon(task.area)}</span>${escapeHtml(task.area || '未分類')}
+                </span>
+                <span class="bg-[#EDE7E2] text-muted text-[11px] font-medium px-2 py-0.5 rounded-full">
+                  ${escapeHtml(task.freq)}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-muted mb-4">
+                <span class="w-5 h-5 rounded-full bg-dustyRoseLight flex items-center justify-center text-xs">${owner.avatar}</span>
+                <span>${owner.name}認領了，做完記得按完成領點數</span>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="unclaimTask('${task.id}')" class="px-4 py-2.5 rounded-full bg-[#EDE7E2] text-muted text-xs font-bold hover:bg-[#e0d8d1] transition">
+                  取消認領
+                </button>
+                <button onclick="completeTask('${task.id}')" class="flex-1 bg-dustyRose hover:bg-dustyRoseDark text-white text-xs font-bold py-2.5 rounded-full shadow-sm transition active:scale-95">
+                  ✓ 完成（+${task.points} 點）
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 已完成
+      const doneList = document.getElementById('done-today-list');
+      if (done.length === 0) {
+        doneList.innerHTML = `
+          <div class="bg-cream/50 rounded-2xl px-4 py-3 text-center text-xs text-muted">
+            尚無已完成的任務。
+          </div>`;
+      } else {
+        doneList.innerHTML = done.map(task => {
+          const owner = ROLES[task.claimedBy] || ROLES.cat;
+          return `
+            <div class="bg-cream/65 rounded-2xl px-4 py-2.5 flex items-center justify-between text-sm">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-dustyRose font-bold">✓</span>
+                <span class="line-through text-muted truncate">${escapeHtml(task.title)}</span>
+                <span class="text-[10px] bg-goldSoft text-goldInk font-bold px-1.5 py-0.5 rounded-full shrink-0">+${task.points}</span>
+                <span class="text-[11px] text-muted shrink-0">${owner.avatar} ${owner.name}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="reopenTask('${task.id}')" class="text-[11px] text-muted hover:text-ink underline">復原</button>
+                <button onclick="deleteTask('${task.id}')" class="text-[11px] text-muted/60 hover:text-dustyRose">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderAreaTab() {
+      const isCat = state.currentRole === 'cat';
+      document.getElementById('add-area-btn').classList.toggle('hidden', !isCat);
+      document.getElementById('area-permission-hint').classList.toggle('hidden', isCat);
+
+      const areaGrid = document.getElementById('area-grid');
+      if (state.areas.length === 0) {
+        areaGrid.className = 'mt-3';
+        areaGrid.innerHTML = `
+          <div class="bg-cream/70 rounded-3xl p-6 text-center text-sm text-muted border border-dashed border-warmBrown/25">
+            目前還沒有設定任何區域 🏠<br />
+            <span class="text-xs">${isCat ? '點一下右上角「+ 新增區域」來建立吧！' : '請等待「短腿貓」新增區域。'}</span>
+          </div>`;
+      } else {
+        areaGrid.className = 'grid grid-cols-3 gap-2.5 mt-3';
+        areaGrid.innerHTML = state.areas.map(area => {
+          const count = state.tasks.filter(t => t.area === area.name).length;
+          const isSelected = selectedAreaFilter === area.name;
+          return `
+            <div onclick="selectArea('${escapeHtml(area.name)}')" class="cursor-pointer bg-cream rounded-3xl p-3 shadow-sm flex flex-col items-center justify-center gap-1 transition active:scale-95 border-2 ${isSelected ? 'border-dustyRose shadow-md' : 'border-transparent'}">
+              <div class="w-11 h-11 rounded-full bg-softBlush flex items-center justify-center text-2xl">
+                ${escapeHtml(area.icon)}
+              </div>
+              <span class="text-sm font-bold text-ink text-center leading-tight">${escapeHtml(area.name)}</span>
+              <span class="text-[11px] text-muted">${count} 項</span>
+              ${isCat ? `
+                <div class="flex items-center gap-1.5 mt-1 pt-1 border-t border-warmBrown/10 w-full justify-center">
+                  <button onclick="event.stopPropagation(); openAreaModal('${area.id}')" class="text-[10px] font-bold text-warmBrown hover:text-ink px-1.5 py-0.5 rounded bg-softBlush/70">編輯</button>
+                  <button onclick="event.stopPropagation(); deleteArea('${area.id}')" class="text-[10px] font-bold text-muted hover:text-dustyRose px-1 py-0.5">刪除</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      const clearBtn = document.getElementById('clear-area-filter');
+      const container = document.getElementById('area-tasks-container');
+      const list = document.getElementById('area-tasks-list');
+
+      if (selectedAreaFilter) {
+        clearBtn.classList.remove('hidden');
+        container.classList.remove('hidden');
+        const filtered = state.tasks.filter(t => t.area === selectedAreaFilter);
+        document.getElementById('area-tasks-title').textContent = `${getAreaIcon(selectedAreaFilter)} ${selectedAreaFilter}`;
+        document.getElementById('area-tasks-count').textContent = filtered.length;
+
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="bg-cream/60 rounded-2xl p-4 text-center text-xs text-muted">此區域尚無任務，點擊右上角「+ 新增至此區」建立吧 ✨</div>`;
+        } else {
+          list.innerHTML = filtered.map(task => {
+            const ownerName = task.claimedBy ? ROLES[task.claimedBy].name : '';
+            let actionBtn = '';
+            if (task.status === 'unclaimed') {
+              actionBtn = `<button onclick="claimTask('${task.id}')" class="bg-dustyRose text-white text-xs font-bold px-3.5 py-2 rounded-full shrink-0">我來認領</button>`;
+            } else if (task.status === 'claimed') {
+              actionBtn = `<button onclick="completeTask('${task.id}')" class="bg-warmBrown text-white text-xs font-bold px-3.5 py-2 rounded-full shrink-0">完成</button>`;
+            } else {
+              actionBtn = `<button onclick="reopenTask('${task.id}')" class="bg-[#EDE7E2] text-muted text-xs font-bold px-3 py-1.5 rounded-full shrink-0">復原</button>`;
+            }
+            const statusText = task.status === 'done'
+              ? `已完成 (${ownerName})`
+              : task.status === 'claimed'
+                ? `${ownerName}進行中`
+                : '待認領';
+            return `
+              <div class="bg-cream rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3 ${task.status === 'done' ? 'opacity-70' : ''}">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <h4 class="text-sm font-bold text-ink truncate ${task.status === 'done' ? 'line-through text-muted' : ''}">${escapeHtml(task.title)}</h4>
+                    <span class="text-[10px] bg-goldSoft text-goldInk font-bold px-1.5 py-0.5 rounded-full shrink-0">+${task.points} 點</span>
+                  </div>
+                  ${task.note ? `<p class="text-[11px] text-muted truncate mt-0.5">${escapeHtml(task.note)}</p>` : ''}
+                  <span class="text-[11px] text-muted">${escapeHtml(task.freq)} · ${statusText}</span>
+                </div>
+                ${actionBtn}
+              </div>
+            `;
+          }).join('');
+        }
+      } else {
+        clearBtn.classList.add('hidden');
+        container.classList.add('hidden');
+      }
+    }
+
+    function renderRewards() {
+      const isCat = state.currentRole === 'cat';
+      const myPoints = state.points[state.currentRole] || 0;
+
+      document.getElementById('reward-cat-points').textContent = state.points.cat || 0;
+      document.getElementById('reward-chubby-points').textContent = state.points.chubby || 0;
+
+      document.getElementById('wallet-cat').className = `cursor-pointer bg-cream rounded-3xl p-4 shadow-sm border-2 transition ${isCat ? 'border-dustyRose shadow-md' : 'border-transparent opacity-80'}`;
+      document.getElementById('wallet-chubby').className = `cursor-pointer bg-cream rounded-3xl p-4 shadow-sm border-2 transition ${!isCat ? 'border-warmBrown shadow-md' : 'border-transparent opacity-80'}`;
+
+      // 權限控管：只有「短腿貓」可新增／編輯／刪除獎勵
+      document.getElementById('add-reward-btn').classList.toggle('hidden', !isCat);
+      document.getElementById('reward-permission-hint').classList.toggle('hidden', isCat);
+
+      const rewardsList = document.getElementById('rewards-list');
+      if (state.rewards.length === 0) {
+        rewardsList.innerHTML = `
+          <div class="bg-cream/70 rounded-3xl p-6 text-center text-sm text-muted border border-dashed border-warmBrown/25">
+            目前還沒有設定任何獎勵內容 🎁<br />
+            <span class="text-xs">${isCat ? '點一下右上角「+ 新增獎勵」來設定集點目標吧！' : '請等待「短腿貓」新增獎勵內容。'}</span>
+          </div>`;
+      } else {
+        rewardsList.innerHTML = state.rewards.map(rew => {
+          const canAfford = myPoints >= rew.cost;
+          return `
+            <div class="bg-cream rounded-3xl p-4 shadow-sm border border-warmBrown/10 flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-ink">${escapeHtml(rew.title)}</h3>
+                  ${rew.desc ? `<p class="text-xs text-muted mt-0.5">${escapeHtml(rew.desc)}</p>` : ''}
+                </div>
+                <span class="bg-goldSoft text-goldInk text-xs font-black px-2.5 py-1 rounded-full shrink-0">${rew.cost} 點</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-warmBrown/10">
+                <div class="flex items-center gap-2">
+                  ${isCat ? `
+                    <button onclick="openRewardModal('${rew.id}')" class="text-[11px] font-bold text-warmBrown bg-softBlush px-2.5 py-1 rounded-full hover:bg-dustyRoseLight transition">編輯</button>
+                    <button onclick="deleteReward('${rew.id}')" class="text-[11px] font-bold text-muted hover:text-dustyRose px-1.5 py-1">刪除</button>
+                  ` : `<span class="text-[11px] text-muted">需要 ${rew.cost} 點</span>`}
+                </div>
+                <button onclick="redeemReward('${rew.id}')" ${canAfford ? '' : 'disabled'} class="px-4 py-2 rounded-full text-xs font-bold transition shadow-sm ${canAfford ? 'bg-dustyRose hover:bg-dustyRoseDark text-white active:scale-95' : 'bg-[#EDE7E2] text-muted cursor-not-allowed'}">
+                  ${canAfford ? '立即兌換' : '點數不足'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 兌換紀錄
+      const historyEl = document.getElementById('redemption-history');
+      if (state.redemptions.length === 0) {
+        historyEl.innerHTML = `<p class="text-xs text-muted text-center py-2">尚無兌換紀錄。</p>`;
+      } else {
+        historyEl.innerHTML = state.redemptions.map(rec => `
+          <div class="flex items-center justify-between text-xs bg-white/80 rounded-2xl px-3.5 py-2.5">
+            <div class="flex items-center gap-2">
+              <span>${ROLES[rec.by].avatar}</span>
+              <div>
+                <div class="font-bold text-ink">${escapeHtml(rec.title)}</div>
+                <div class="text-[10px] text-muted">${ROLES[rec.by].name} · ${rec.time}</div>
+              </div>
+            </div>
+            <span class="font-black text-dustyRose">-${rec.cost} 點</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderBoard();
+      renderAreaTab();
+      renderRewards();
+    }
+
+    // ================== 區域互動與管理（僅短腿貓） ==================
+    function selectArea(areaName) {
+      selectedAreaFilter = selectedAreaFilter === areaName ? null : areaName;
+      renderAreaTab();
+    }
+
+    function renderEmojiPicker() {
+      const picker = document.getElementById('emoji-picker');
+      picker.innerHTML = PRESET_EMOJIS.map(em => `
+        <button type="button" onclick="pickEmoji('${em}')" class="h-9 rounded-xl bg-softBlush/60 hover:bg-dustyRoseLight text-lg flex items-center justify-center transition active:scale-90">
+          ${em}
+        </button>
+      `).join('');
+    }
+
+    function pickEmoji(em) {
+      document.getElementById('area-icon-input').value = em;
+    }
+
+    function openAreaModal(areaId = null) {
+      if (state.currentRole !== 'cat') {
+        showToast('只有「短腿貓」可以設定區域喔！');
+        return;
+      }
+      renderEmojiPicker();
+      const titleEl = document.getElementById('area-modal-title');
+      const idInput = document.getElementById('edit-area-id');
+      const nameInput = document.getElementById('area-name-input');
+      const iconInput = document.getElementById('area-icon-input');
+
+      if (areaId) {
+        const area = state.areas.find(a => a.id === areaId);
+        if (!area) return;
+        titleEl.textContent = '編輯家事區域';
+        idInput.value = area.id;
+        nameInput.value = area.name;
+        iconInput.value = area.icon;
+      } else {
+        titleEl.textContent = '新增家事區域';
+        idInput.value = '';
+        nameInput.value = '';
+        iconInput.value = '🍳';
+      }
+
+      const modal = document.getElementById('area-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAreaModal() {
+      const modal = document.getElementById('area-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveArea() {
+      if (state.currentRole !== 'cat') return;
+      const id = document.getElementById('edit-area-id').value;
+      const name = document.getElementById('area-name-input').value.trim();
+      const icon = document.getElementById('area-icon-input').value.trim() || '📌';
+
+      if (!name) {
+        showToast('請輸入區域名稱');
+        return;
+      }
+
+      if (id) {
+        const area = state.areas.find(a => a.id === id);
+        if (area) {
+          const oldName = area.name;
+          area.name = name;
+          area.icon = icon;
+          // 同步更新舊任務的區域名稱
+          state.tasks.forEach(t => {
+            if (t.area === oldName) t.area = name;
+          });
+          if (selectedAreaFilter === oldName) selectedAreaFilter = name;
+        }
+        showToast(`已更新區域「${name}」`);
+      } else {
+        if (state.areas.some(a => a.name === name)) {
+          showToast('已有相同名稱的區域喔！');
+          return;
+        }
+        state.areas.push({
+          id: 'area-' + Date.now(),
+          name,
+          icon,
+        });
+        showToast(`已新增區域「${icon} ${name}」`);
+      }
+
+      saveState();
+      closeAreaModal();
+      renderAll();
+    }
+
+    function deleteArea(areaId) {
+      if (state.currentRole !== 'cat') return;
+      const idx = state.areas.findIndex(a => a.id === areaId);
+      if (idx > -1) {
+        const name = state.areas[idx].name;
+        state.areas.splice(idx, 1);
+        if (selectedAreaFilter === name) selectedAreaFilter = null;
+        saveState();
+        showToast(`已刪除區域「${name}」`);
+        renderAll();
+      }
+    }
+
+    // ================== 彈窗：新增任務 ==================
+    function openAddTaskModal(defaultArea = null) {
+      const select = document.getElementById('new-task-area');
+      const tip = document.getElementById('no-area-tip');
+      const options = [];
+
+      if (state.areas.length === 0) {
+        tip.classList.remove('hidden');
+      } else {
+        tip.classList.add('hidden');
+        state.areas.forEach(a => {
+          options.push(`<option value="${escapeHtml(a.name)}" ${defaultArea === a.name ? 'selected' : ''}>${escapeHtml(a.icon)} ${escapeHtml(a.name)}</option>`);
+        });
+      }
+      options.push(`<option value="未分類" ${defaultArea === '未分類' || state.areas.length === 0 ? 'selected' : ''}>📌 未分類</option>`);
+      select.innerHTML = options.join('');
+
+      document.getElementById('new-task-title').value = '';
+      document.getElementById('new-task-points').value = '10';
+      document.getElementById('new-task-note').value = '';
+
+      const modal = document.getElementById('add-task-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddTaskModal() {
+      const modal = document.getElementById('add-task-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveNewTask() {
+      const title = document.getElementById('new-task-title').value.trim();
+      const area = document.getElementById('new-task-area').value || '未分類';
+      const freq = document.getElementById('new-task-freq').value;
+      const points = Math.max(1, parseInt(document.getElementById('new-task-points').value, 10) || 10);
+      const note = document.getElementById('new-task-note').value.trim();
+
+      if (!title) {
+        showToast('請輸入任務標題');
+        return;
+      }
+
+      state.tasks.unshift({
+        id: 'task-' + Date.now(),
+        title,
+        area,
+        freq,
+        points,
+        note,
+        status: 'unclaimed',
+        claimedBy: null,
+      });
+
+      saveState();
+      closeAddTaskModal();
+      showToast(`已新增「${title}」（+${points} 點）`);
+      renderAll();
+    }
+
+    // ================== 彈窗：獎勵管理（僅短腿貓） ==================
+    function openRewardModal(rewardId = null) {
+      if (state.currentRole !== 'cat') {
+        showToast('只有「短腿貓」可以設定獎勵內容喔！');
+        return;
+      }
+      const titleEl = document.getElementById('reward-modal-title');
+      const idInput = document.getElementById('edit-reward-id');
+      const nameInput = document.getElementById('reward-title-input');
+      const costInput = document.getElementById('reward-cost-input');
+      const descInput = document.getElementById('reward-desc-input');
+
+      if (rewardId) {
+        const rew = state.rewards.find(r => r.id === rewardId);
+        if (!rew) return;
+        titleEl.textContent = '編輯集點獎勵';
+        idInput.value = rew.id;
+        nameInput.value = rew.title;
+        costInput.value = rew.cost;
+        descInput.value = rew.desc || '';
+      } else {
+        titleEl.textContent = '新增集點獎勵';
+        idInput.value = '';
+        nameInput.value = '';
+        costInput.value = '30';
+        descInput.value = '';
+      }
+
+      const modal = document.getElementById('reward-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRewardModal() {
+      const modal = document.getElementById('reward-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveReward() {
+      if (state.currentRole !== 'cat') return;
+      const id = document.getElementById('edit-reward-id').value;
+      const title = document.getElementById('reward-title-input').value.trim();
+      const cost = Math.max(1, parseInt(document.getElementById('reward-cost-input').value, 10) || 10);
+      const desc = document.getElementById('reward-desc-input').value.trim();
+
+      if (!title) {
+        showToast('請輸入獎勵名稱');
+        return;
+      }
+
+      if (id) {
+        const rew = state.rewards.find(r => r.id === id);
+        if (rew) {
+          rew.title = title;
+          rew.cost = cost;
+          rew.desc = desc;
+        }
+        showToast('已更新獎勵內容');
+      } else {
+        state.rewards.push({
+          id: 'rew-' + Date.now(),
+          title,
+          cost,
+          desc,
+        });
+        showToast(`已新增獎勵「${title}」`);
+      }
+
+      saveState();
+      closeRewardModal();
+      renderRewards();
+    }
+
+    function deleteReward(rewardId) {
+      if (state.currentRole !== 'cat') return;
+      const idx = state.rewards.findIndex(r => r.id === rewardId);
+      if (idx > -1) {
+        const title = state.rewards[idx].title;
+        state.rewards.splice(idx, 1);
+        saveState();
+        showToast(`已刪除獎勵「${title}」`);
+        renderRewards();
+      }
+    }
+
+    function redeemReward(rewardId) {
+      const rew = state.rewards.find(r => r.id === rewardId);
+      if (!rew) return;
+      const who = state.currentRole;
+      if ((state.points[who] || 0) < rew.cost) {
+        showToast('點數還不夠喔，再多做點家事吧！');
+        return;
+      }
+      state.points[who] -= rew.cost;
+      state.redemptions.unshift({
+        id: 'red-' + Date.now(),
+        title: rew.title,
+        cost: rew.cost,
+        by: who,
+        time: formatTimeNow(),
+      });
+      saveState();
+      showToast(`兌換成功！${ROLES[who].name}獲得「${rew.title}」🎉`);
+      renderAll();
+    }
+
+    // ================== 彈窗：設定與清空資料 ==================
+    function openSettingsModal() {
+      resetArmed = false;
+      document.getElementById('reset-confirm-btn').textContent = '清空所有資料（歸零）';
+      document.getElementById('reset-confirm-btn').className = 'w-full bg-[#D9534F]/10 hover:bg-[#D9534F]/20 text-[#B03A37] font-bold py-3 rounded-full transition border border-[#D9534F]/30 text-sm';
+      document.getElementById('reset-warning-text').classList.add('hidden');
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleResetClick() {
+      const btn = document.getElementById('reset-confirm-btn');
+      const warn = document.getElementById('reset-warning-text');
+      if (!resetArmed) {
+        resetArmed = true;
+        btn.textContent = '確定清空所有資料';
+        btn.className = 'w-full bg-[#B03A37] text-white font-bold py-3 rounded-full transition shadow-md text-sm';
+        warn.classList.remove('hidden');
+      } else {
+        state = getEmptyState();
+        saveState();
+        selectedAreaFilter = null;
+        closeSettingsModal();
+        showToast('已清空所有資料，全部歸零 ✨');
+        renderAll();
+      }
+    }
+
+    // 啟動
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('board');
+    });
+  </script>
+</body>
+</html>
